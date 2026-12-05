@@ -1,80 +1,88 @@
-# Mess Meal: সেটআপ ও ব্যবহার গাইড
+# Mess Meal v2: আপডেট ও সেটআপ গাইড
 
-PWA (HTML/CSS/JS) + Supabase + GitHub Pages। হিসাব শুরু ডিসেম্বর ২০২৬ থেকে।
+## ১. GitHub-এ আপডেট (৫ মিনিট)
+1. `Mess_Meal_v2_Update.zip` unzip করুন। ভেতরে `config.js` **নেই**, আপনার আগের key-ওয়ালা `config.js` অক্ষত থাকবে।
+2. `https://github.com/Saifulah50/Mess-Meal-Calculation` খুলুন, তারপর **Add file → Upload files**।
+3. unzip করা ফোল্ডারের **ভেতরের সব ফাইল ও ফোল্ডার** (`icons`, `supabase`, `google-apps-script` সহ) টেনে দিন, তারপর **Commit changes**।
+4. **Actions**-এ সবুজ ✅ আসা পর্যন্ত অপেক্ষা করুন।
 
-## ক. Supabase সেটআপ
-1. supabase.com-এ লগইন করে **New project** খুলুন। Database password লিখে রাখুন।
-2. বাম মেনুর **SQL Editor > New query**-তে `supabase/setup.sql`-এর পুরো লেখা পেস্ট করে **Run** চাপুন (একবারই)।
-3. **Authentication**-এর Sign In / Providers > Email অংশে **Confirm email বন্ধ** করে Save করুন। (ম্যানেজার অনুমোদন না দিলে নতুন কেউ কোনো ডেটা দেখতে পারে না।)
-4. **Project Settings > API / API Keys** থেকে **Project URL** এবং **anon** বা **publishable** key কপি করুন।
-   `service_role` বা `secret` key কখনো অ্যাপে বা GitHub-এ দেবেন না।
+## ২. Supabase-এ ছোট আপডেট (একবারই)
+1. `https://supabase.com/dashboard/project/ghrcrsycgohfbtcuelfc/sql/new` খুলুন।
+2. `supabase/update-v2.sql`-এর পুরো লেখা পেস্ট করে **Run** চাপুন।
+3. **Success** দেখালে কাজ শেষ। `setup.sql` আবার চালাবেন না।
 
-## খ. GitHub-এ আপলোড
-1. zip ফাইলটি unzip করুন।
-2. github.com > **New repository** > নাম `mess-meal` > **Public** > Create।
-3. **uploading an existing file** লিংকে ক্লিক করে ফোল্ডারের **ভেতরের** সব ফাইল ও ফোল্ডার (`icons`, `supabase` সহ) টেনে দিন > **Commit changes**।
-4. `config.js` খুলে পেন্সিল আইকনে ক্লিক করুন, URL ও key উদ্ধৃতি চিহ্নের ভেতরে বসান > **Commit changes**।
-5. **Settings > Pages** > Source: **Deploy from a branch** > Branch: `main`, ফোল্ডার `/ (root)` > **Save**।
-6. কয়েক মিনিট পর ঐ পেজেই লিংক দেখাবে: `https://আপনার-ইউজারনেম.github.io/mess-meal/`
+## ৩. অ্যাপ খুলে মিলিয়ে নিন
+- অ্যাপ বন্ধ করে আবার খুলুন। পুরনো ডিজাইন দেখালে আরেকবার বন্ধ করে খুলুন (ফোন নতুন ফাইল পেছনে নামিয়ে নেয়)।
+- **Manage → Login access**-এ প্রতিটি লগইনের পাশে তার **সদস্যের নাম** বেছে দিন (নিজেরটাও)। তাহলেই "My balance" দেখা যাবে।
+- ৩ ডট মেনু (⋮): My profile, Download PDF, Backup, Theme, Log out।
 
-আপনার Excel ফাইল GitHub-এ আপলোড করবেন না।
+## ৪. মোবাইলে আসল অ্যাপের মতো ইনস্টল (Chrome চিহ্ন ছাড়া)
+আইকনে ছোট Chrome চিহ্ন থাকলে সেটা শুধু **শর্টকাট**, আসল ইনস্টল নয়।
+1. পুরনো **Mess Meal** আইকন লম্বা চেপে **Remove / Uninstall** করুন।
+2. Chrome-এ লিংক খুলুন, অ্যাপ পুরো লোড হওয়া পর্যন্ত ১০–১৫ সেকেন্ড অপেক্ষা করুন।
+3. ⋮ মেনু → **Install app** চাপুন। **"Add to Home screen" → "Create shortcut" চাপবেন না।**
+4. Install চাপার পর ফোন ২০–৬০ সেকেন্ড সময় নেয়, তারপর Chrome চিহ্ন ছাড়া আইকন আসে।
+5. Chrome-কে ফোনের ডিফল্ট ব্রাউজার রাখুন; Play Store-এ Chrome ও Google Play services আপডেট রাখুন।
 
-## গ. প্রথমবার চালু
-1. লিংক খুলে **Create a new account** দিয়ে নিজের অ্যাকাউন্ট করুন। "Waiting for approval" দেখাবে।
-2. Supabase **SQL Editor**-এ `supabase/make-manager.sql` পেস্ট করুন, নিজের ইমেইল (ছোট হাতের অক্ষরে) বসিয়ে **Run** করুন।
-3. অ্যাপে **Check again** চাপুন। এখন আপনি Manager।
-4. **Settings > Mess members**-এ সবার নাম যোগ করুন।
-5. **Settings > Create December 2026** চাপুন।
-6. **Costs** ট্যাবে বাসা ভাড়া, বিল ইত্যাদির টাকা মিলিয়ে নিন।
-7. অন্যরা অ্যাকাউন্ট করলে **Settings > Login access**-এ অনুমতি দিন।
+## ৫. Google Sheet লাইভ আপডেট ও Drive ব্যাকআপ (একবারের সেটআপ, ~১৫ মিনিট)
+**ক. "Sheet Sync" লগইন বানান**
+1. অ্যাপে **Log out** করে **Create a new account** চাপুন। নাম `Sheet Sync`, ইমেইল `si464247+sync@gmail.com`, শক্ত নতুন password দিন।
+2. আবার নিজের অ্যাকাউন্টে ঢুকে **Manage → Login access**-এ `Sheet Sync`-কে **Viewer** দিন। কোনো সদস্যের সাথে লিংক করবেন না।
 
-| Role | কী পারে |
+**খ. Apps Script বসান**
+1. আপনার **Meal Calculation** Google Sheet খুলুন, তারপর **Extensions → Apps Script**।
+2. বাম পাশে `Code.gs` খুলে ভেতরের সব মুছে দিন, `google-apps-script/Code.gs`-এর পুরো লেখা পেস্ট করুন।
+3. বাম পাশে **+ → Script** চাপুন, নাম দিন `Calc`। ভেতরের সব মুছে **`calc.js`**-এর পুরো লেখা পেস্ট করুন। **Ctrl+S** চাপুন।
+4. বাম পাশে ⚙️ **Project Settings** খুলুন:
+   - **Time zone**: `(GMT+06:00) Dhaka`
+   - নিচে **Script properties → Add script property** দিয়ে ৪টি যোগ করুন:
+
+| Property | Value |
 |---|---|
-| No access | কিছুই দেখে না |
-| Viewer | সবার হিসাব দেখে ও PDF নামায় |
-| Editor | উপরের সব + বাজার ও মিল যোগ, এডিট, ডিলিট |
-| Manager | সব কিছু |
+| `SUPABASE_URL` | `https://ghrcrsycgohfbtcuelfc.supabase.co` |
+| `SUPABASE_KEY` | আপনার **publishable** key (যেটা `config.js`-এ আছে) |
+| `BOT_EMAIL` | `si464247+sync@gmail.com` |
+| `BOT_PASSWORD` | Sheet Sync-এর password |
 
-## ঘ. প্রতিদিন ও মাস শেষে
-- **Bazar:** কার নামে, তারিখ (ক্যালেন্ডার), টাকা > Save। মোবাইলে Edit/Delete দেখতে টেবিল বামে টানুন।
-- **Meals:** তারিখ বেছে সবার মিল লিখে **Save meals**। পুরনো তারিখে ক্লিক করলে সেটি এডিট হবে।
-- **মাস শেষে:** হিসাব মিলিয়ে **Download PDF** > **Close month** > **Create (পরের মাস)**। সদস্য ও খরচ আগের মাস থেকে কপি হবে; কোনো বকেয়া টানা হয় না।
-- ইন্টারনেট না থাকলে বাজার ও মিল ফোনে জমা থাকে; নেট এলে অ্যাপ খোলা থাকলে বা পরেরবার খুললে sync হয়। অন্য সেটিংস অফলাইনে বদলানো যায় না।
+5. **Save script properties**। এডিটরে ফিরে উপরের ফাংশন তালিকা থেকে **`setup`** বেছে **Run** চাপুন।
+6. অনুমতি চাইলে: **Review permissions → আপনার Google অ্যাকাউন্ট → Advanced → Go to (unsafe) → Allow**। (নিজের বানানো script, তাই Google এই সতর্কতা দেখায়।)
+7. **Execution log**-এ `Setup OK` এলে Sheet-এ **App December 2026** ট্যাব দেখবেন।
 
-## ঙ. মোবাইলে ইনস্টল
-- Android: Chrome-এ লিংক খুলে ⋮ > **Install app** বা **Add to Home screen**।
-- iPhone: Safari > Share > **Add to Home Screen**।
-- APK চাইলে: pwabuilder.com-এ লিংক দিন > **Package for stores > Android**। signing key ফাইল যত্নে রাখুন।
+**গ. Web app চালু করুন**
+1. **Deploy → New deployment** → ⚙️ থেকে **Web app** বাছুন।
+2. **Execute as: Me**, **Who has access: Anyone** → **Deploy**।
+3. যে **Web app URL** (শেষে `/exec`) দেখাবে সেটা কপি করুন।
+4. GitHub-এ `config.js` খুলে ✏️ চাপুন, `SUPABASE_ANON_KEY` লাইনের পরে নিচের লাইন যোগ করুন (আগের লাইনের শেষে কমা `,` আছে কিনা দেখুন):
+   `SHEET_SYNC_URL: "https://script.google.com/macros/s/.../exec"`
+5. **Commit changes**। কয়েক মিনিট পর **Manage**-এ "Google Sheet + Drive: **Connected**" দেখাবে।
 
-## চ. হিসাবের ফর্মুলা বদলানো (`calc.js`)
+**যা হবে**
+- অ্যাপে এন্ট্রি দেওয়ার কয়েক সেকেন্ডের মধ্যে Sheet-এর "App [মাস]" ট্যাব আপডেট হবে; বাড়তি নিরাপত্তায় প্রতি ১৫ মিনিটেও। আপনার পুরনো ট্যাবে হাত দেবে না। App ট্যাবে হাতে কিছু লিখলে পরের আপডেটে মুছে যাবে।
+- **Backup now**: ডিভাইসে Excel + PDF নামবে, আর Drive-এর **Mess Meal Backups** ফোল্ডারেও সেভ হবে।
+- **অটো ব্যাকআপ**: মাসের শেষ দিন (২৮/২৯/৩০/৩১) রাত ১১টা থেকে ১২টার মধ্যে। মাস **Close** করলেও একবার। কোনো কারণে বাদ গেলে পরের রাতে আবার চেষ্টা করবে।
+- পিসিতেও অটো ফাইল চাইলে **Google Drive for desktop** ইনস্টল করুন। ফোল্ডারটি নিজে থেকে পিসিতে চলে আসবে।
+- পরে `Code.gs` বদলালে: **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**। URL একই থাকবে।
 
-| চিহ্ন | বর্তমান লাইন | অর্থ |
-|---|---|---|
-| FORMULA 1 | `totalBazar / totalMeals` | মিল রেট |
-| FORMULA 2 | `totalOther / n` | জনপ্রতি অন্যান্য খরচ |
-| FORMULA 3 | `meals * mealRate` | নিজের মিল খরচ |
-| FORMULA 4 | `mealCost + otherShare - bazar` | চূড়ান্ত (+ দেবে, − পাবে) |
+## ৬. হিসাবের ফর্মুলা বদলানো
+`calc.js`-এ `FORMULA 1–4` লাইন (মিল রেট, জনপ্রতি খরচ, মিল খরচ, চূড়ান্ত)। বদলালে **একই লেখা Apps Script-এর `Calc` ফাইলেও** বসিয়ে Deploy → New version করুন, তাহলে অ্যাপ ও Sheet একই হিসাব দেখাবে। আগে সব মাসের ব্যাকআপ নিয়ে রাখুন, কারণ ফর্মুলা বদলালে পুরনো মাসের দেখানো হিসাবও বদলাবে।
 
-**উদাহরণ (শুধু উদাহরণ):** প্রতি মিলে ২ টাকা অতিরিক্ত ধরতে FORMULA 3 হবে `const mealCost = meals * (mealRate + 2);`
-এতে সবার যোগফল অন্যান্য খরচের সমান থাকবে না।
+## ৭. নিরাপত্তা
+- অনুমতি (No access / Viewer / Editor / Manager) শুধু ম্যানেজার দেন; কেউ নিজের অনুমতি বাড়াতে পারে না। এটা ডেটাবেসেই আটকানো।
+- অন্যদের ইমেইল শুধু ম্যানেজার দেখেন; সবাই নাম ও ছবি দেখে।
+- Log out করলে ফোনে জমা হিসাব মুছে যায়।
+- `secret` / `service_role` key কোথাও দেবেন না। Sheet অন্যদের **Editor** হিসেবে শেয়ার করা থাকলে তারা Script properties দেখতে পারবে; তাই Sheet Sync-কে শুধু **Viewer** রাখুন।
 
-পদ্ধতি:
-1. আগে খোলা ও পুরনো মাসগুলোর PDF নামিয়ে রাখুন। **ফর্মুলা বদলালে Close করা মাসের দেখানো হিসাবও নতুন ফর্মুলায় বদলে যাবে।** (এন্ট্রি বদলায় না।)
-2. GitHub-এ `calc.js` > পেন্সিল > লাইন বদলান > **Commit changes**।
-3. কয়েক মিনিট পর অ্যাপ refresh করে একটি মাসের হিসাব হাতে মিলিয়ে দেখুন।
-4. ভুল হলে: `calc.js` > **History** > আগের ভার্সন খুলে লেখা কপি করে আবার বসান।
-
-খরচের টাকা, খরচের খাত ও সদস্য বদলাতে কোড লাগে না, অ্যাপ থেকেই হয়।
-
-## ছ. সমস্যা হলে
-
+## ৮. সমস্যা হলে
 | সমস্যা | সমাধান |
 |---|---|
-| DEMO লেখা দেখাচ্ছে | `config.js`-এ URL/key বসেনি, বা কয়েক মিনিট অপেক্ষা করে refresh করুন |
-| Invalid API key | key আবার কপি করুন |
-| Email not confirmed | Confirm email বন্ধ করুন; আগের অ্যাকাউন্টটি Authentication > Users থেকে মুছে আবার sign up করুন |
-| Waiting for approval | ম্যানেজার অনুমতি দেননি; নিজের হলে ধাপ গ-২ |
-| relation does not exist | `setup.sql` চালানো হয়নি |
-| Pages-এ 404 | `index.html` repo-র মূল জায়গায় আছে কিনা দেখুন |
-| অনেকদিন পর কাজ করছে না | ফ্রি Supabase প্রজেক্ট ১ সপ্তাহ অব্যবহৃত থাকলে pause হয়; Dashboard থেকে Resume করুন |
-| পরিবর্তন দেখা যাচ্ছে না | কয়েক মিনিট পর অ্যাপ বন্ধ করে খুলুন |
+| পুরনো ডিজাইন দেখাচ্ছে | অ্যাপ ২ বার বন্ধ করে খুলুন; ব্রাউজারে Ctrl+F5 |
+| My balance আসছে না | Manage → Login access-এ লগইনকে সদস্যের নামের সাথে লিংক করুন |
+| "column ... does not exist" / ছবি সেভ হচ্ছে না | `update-v2.sql` চালানো হয়নি |
+| This member is already linked | একজন সদস্য শুধু একটি লগইনের সাথে লিংক হয় |
+| Current password is wrong | আগের password ঠিকমতো লিখুন |
+| setup: "Sheet Sync login sees no data" | Sheet Sync-কে Viewer দিন |
+| setup: Supabase 400 Invalid login | BOT_EMAIL / BOT_PASSWORD মিলিয়ে দেখুন |
+| Google script did not answer | Deploy-এর সময় Who has access: **Anyone** দিন; URL `/exec` দিয়ে শেষ |
+| Manage-এ "Not set up" | `config.js`-এ `SHEET_SYNC_URL` বসেনি বা কমা ভুল |
+| আইকনে Chrome চিহ্ন | ধাপ ৪ অনুযায়ী মুছে **Install app** দিয়ে আবার ইনস্টল করুন |
+| অনেকদিন পর কাজ করছে না | ফ্রি Supabase ১ সপ্তাহ অব্যবহৃত থাকলে pause হয়; Dashboard থেকে Resume করুন |

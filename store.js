@@ -3,14 +3,16 @@
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+    keys(p) { try { return Object.keys(localStorage).filter(k => k.startsWith(p)); } catch (e) { return []; } }
   };
-  const saved = LS.get('mm_server', null);
-  const cfg = saved || window.APP_CONFIG || {};
-  const URL_ = (cfg.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const KEY = (cfg.SUPABASE_ANON_KEY || '').trim();
+  LS.del('mm_server');   // the server address comes only from config.js
+  const cfg = window.APP_CONFIG || {};
+  const URL_ = String(cfg.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const KEY = String(cfg.SUPABASE_ANON_KEY || '').trim();
+  const SYNC = String(cfg.SHEET_SYNC_URL || '').trim();
   const demo = !(URL_ && KEY);
-  const KEYS = { members: ['id'], months: ['month'], month_members: ['month', 'member_id'], expenses: ['id'], bazar: ['id'], meals: ['date', 'member_id'], profiles: ['id'] };
+  const KEYS = { members: ['id'], months: ['month'], month_members: ['month', 'member_id'], expenses: ['id'], bazar: ['id'], meals: ['date', 'member_id'], profiles: ['id'], directory: ['id'] };
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
 
   function seed() {
@@ -21,7 +23,9 @@
     [[2, 1, 2, 1], [1, 2, 1, 2], [1, 2, 2, 2], [2, 0, 2, 1]].forEach((r, d) => r.forEach((c, i) => meals.push({ month: m, date: m + '-0' + (d + 1), member_id: 'm' + (i + 1), count: c })));
     const expenses = [['House Rent', 8100], ['Current Bill', 1000], ['Khala', 2800], ['Gas', 1500], ['Moyla', 150]].map((x, i) => ({ id: 'e' + i, month: m, title: x[0], amount: x[1] }));
     return { members, months: [{ month: m, closed: false }], month_members: members.map(x => ({ month: m, member_id: x.id })), expenses, bazar, meals,
-      profiles: [{ id: 'demo', email: 'manager@demo.local', name: 'Demo Manager', role: 'manager' }, { id: 'demo2', email: 'new@demo.local', name: 'Demo New User', role: 'pending' }] };
+      profiles: [{ id: 'demo', email: 'manager@demo.local', name: 'Demo Manager', role: 'manager', member_id: 'm1', avatar: null },
+        { id: 'demo3', email: 'babu@demo.local', name: 'Demo Babu', role: 'viewer', member_id: 'm2', avatar: null },
+        { id: 'demo2', email: 'new@demo.local', name: 'Demo New User', role: 'pending', member_id: null, avatar: null }] };
   }
   let mem = null;
   const demoDB = () => mem || (mem = LS.get('mm_demo', null) || seed());
@@ -42,8 +46,9 @@
     try { data = text ? JSON.parse(text) : null; } catch (e) {}
     if (!res.ok) {
       if (res.status >= 500) throw new NetError('Server is not responding (' + res.status + ')');
-      const err = new Error((data && (data.msg || data.message || data.error_description)) || 'Request failed (' + res.status + ')');
-      err.status = res.status; throw err;
+      let msg = (data && (data.msg || data.message || data.error_description)) || 'Request failed (' + res.status + ')';
+      if (/profiles_member_once/.test(msg)) msg = 'This member is already linked to another login';
+      const err = new Error(msg); err.status = res.status; throw err;
     }
     return data;
   }
@@ -67,13 +72,15 @@
   }
   function local(op) {
     const db = demoDB(), T = db[op.table];
+    if (op.table === 'profiles' && op.patch && op.patch.member_id && T.some(p => p.member_id === op.patch.member_id && !match(p, op.filter))) throw new Error('This member is already linked to another login');
     if (op.type === 'save') op.rows.forEach(r => { const i = T.findIndex(x => same(op.table, x, r)); i < 0 ? T.push({ ...r }) : Object.assign(T[i], r); });
     if (op.type === 'patch') T.filter(r => match(r, op.filter)).forEach(r => Object.assign(r, op.patch));
     if (op.type === 'remove') db[op.table] = T.filter(r => !match(r, op.filter));
-    LS.set('mm_demo', db);
+    if (!LS.set('mm_demo', db)) throw new Error('Demo storage is full (photo too big?)');
   }
   const outbox = () => LS.get('mm_outbox', []);
   const queueable = op => op.table === 'bazar' || op.table === 'meals';
+  const opMonth = op => (op.rows && op.rows[0] && op.rows[0].month) || (op.filter && op.filter.month) || null;
 
   async function write(op) {
     if (demo) return local(op);
@@ -82,6 +89,7 @@
     try {
       if (queueable(op) && mine().length) throw new NetError('Waiting to sync');
       await remote(op);
+      if (op.table !== 'profiles') ping(opMonth(op));
     } catch (e) {
       if (!(e instanceof NetError) || !queueable(op)) throw e;
       if (!LS.set('mm_outbox', outbox().concat({ ...op, uid: session.uid }))) throw e;
@@ -96,7 +104,7 @@
       for (;;) {
         const all = outbox(), i = all.findIndex(o => o.uid === session.uid);
         if (i < 0) break;
-        try { await remote(all[i]); }
+        try { await remote(all[i]); ping(opMonth(all[i])); }
         catch (e) { if (e instanceof NetError || e.status === 401 || !session) break; failed.push(e.message); }
         const now = outbox(); now.splice(i, 1); LS.set('mm_outbox', now);
       }
@@ -104,15 +112,21 @@
     })().finally(() => flushing = null));
   }
 
+  function demoRows(table, filter) {
+    const db = demoDB();
+    if (table === 'directory') return db.profiles.filter(p => p.role !== 'pending').map(p => ({ id: p.id, name: p.name, avatar: p.avatar, member_id: p.member_id }));
+    return db[table].filter(r => match(r, filter)).map(r => ({ ...r }));
+  }
   async function select(table, filter) {
-    if (demo) return demoDB()[table].filter(r => match(r, filter)).map(r => ({ ...r }));
+    if (demo) return demoRows(table, filter);
     const t = await token(), out = [];
+    if (table === 'directory') return http('/rest/v1/rpc/directory', { method: 'POST', body: {} }, t);
     for (let off = 0; ; off += 1000) {
       const page = await http(`/rest/v1/${table}?select=*&${query(filter)}&order=${KEYS[table].join(',')}&limit=1000&offset=${off}`, {}, t);
       out.push(...page); if (page.length < 1000) return out;
     }
   }
-  /* pending offline changes are shown on top of cached data */
+  /* pending offline changes are shown on top of saved data */
   function overlay(table, rows, filter) {
     outbox().filter(o => session && o.uid === session.uid && o.table === table).forEach(o => {
       if (o.type === 'save') o.rows.filter(r => match(r, filter)).forEach(r => { const i = rows.findIndex(x => same(table, x, r)); i < 0 ? rows.push({ ...r }) : rows[i] = { ...rows[i], ...r }; });
@@ -120,22 +134,49 @@
     });
     return rows;
   }
+  const ck = (table, filter) => `mm_cache_${session && session.uid}_${table}_${JSON.stringify(filter)}`;
   async function list(table, filter = {}) {
     if (demo) return select(table, filter);
-    const ck = `mm_cache_${session && session.uid}_${table}_${JSON.stringify(filter)}`;
-    try { const rows = await select(table, filter); LS.set(ck, rows); api.offline = false; return overlay(table, rows, filter); }
-    catch (e) { const c = LS.get(ck, null); if (!(e instanceof NetError) || !c) throw e; api.offline = true; return overlay(table, c, filter); }
+    try { const rows = await select(table, filter); LS.set(ck(table, filter), rows); api.offline = false; return overlay(table, rows, filter); }
+    catch (e) { const c = LS.get(ck(table, filter), null); if (!(e instanceof NetError) || !c) throw e; api.offline = true; return overlay(table, c, filter); }
+  }
+  /* instant: saved copy only (null if never loaded) */
+  function peek(table, filter = {}) {
+    if (demo) return demoRows(table, filter);
+    if (!session) return null;
+    const c = LS.get(ck(table, filter), null);
+    return c ? overlay(table, c, filter) : null;
+  }
+  const clearCache = () => LS.keys('mm_cache_').forEach(LS.del);
+
+  /* Google Sheet / Drive (Apps Script Web app) */
+  let pingTimer = null; const pingMonths = new Set();
+  function ping(m) {
+    if (demo || !SYNC) return;
+    if (m) pingMonths.add(m);
+    clearTimeout(pingTimer);
+    pingTimer = setTimeout(() => { const months = [...pingMonths]; pingMonths.clear(); script({ action: 'sync', months }).catch(() => {}); }, 2000);
+  }
+  async function script(body) {
+    let r;
+    try { r = await fetch(SYNC, { method: 'POST', body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Could not reach Google. Check internet and the Web app URL.'); }
+    const t = await r.text(); let j = null;
+    try { j = JSON.parse(t); } catch (e) {}
+    if (!j) throw new Error('Google script did not answer. Check that it is deployed with access "Anyone".');
+    if (!j.ok) throw new Error(j.error || 'Google script error');
+    return j;
   }
 
   const api = {
-    demo, offline: false, uuid, list, flush,
+    demo, offline: false, syncEnabled: !demo && !!SYNC, uuid, list, peek, flush, clearCache,
     pending: () => demo || !session ? 0 : outbox().filter(o => o.uid === session.uid).length,
     save: (table, rows) => write({ type: 'save', table, rows: [].concat(rows) }),
     patch: (table, filter, patch) => write({ type: 'patch', table, filter, patch }),
     remove: (table, filter) => write({ type: 'remove', table, filter }),
-    session: () => demo ? (LS.get('mm_demo_in', false) || api._in ? { uid: 'demo', email: 'manager@demo.local' } : null) : session,
+    session: () => demo ? (LS.get('mm_demo_in', false) ? { uid: 'demo', email: 'manager@demo.local' } : null) : session,
     async signIn(email, password) {
-      if (demo) { api._in = true; LS.set('mm_demo_in', true); return; }
+      if (demo) { LS.set('mm_demo_in', true); return; }
       keep(await http('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
     },
     async signUp(name, email, password) {
@@ -144,10 +185,12 @@
       if (d.access_token) keep(d);
       return !!d.access_token;
     },
-    signOut() { api._in = false; LS.del('mm_demo_in'); setSession(null); },
+    async checkPassword(email, password) { keep(await http('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })); },
+    async updateUser(attrs) { return http('/auth/v1/user', { method: 'PUT', body: attrs }, await token()); },
+    signOut() { LS.del('mm_demo_in'); clearCache(); setSession(null); },
     async profile() { const s = api.session(); return (await list('profiles', { id: s.uid }))[0] || { id: s.uid, email: s.email, role: 'pending' }; },
-    server: () => ({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: KEY }),
-    setServer(url, key) { url || key ? LS.set('mm_server', { SUPABASE_URL: url, SUPABASE_ANON_KEY: key }) : LS.del('mm_server'); setSession(null); },
+    peekProfile() { const s = api.session(); const r = s && peek('profiles', { id: s.uid }); return r && r[0] || null; },
+    async backup(months) { return script({ action: 'backup', months, token: await token() }); },
     resetDemo() { LS.del('mm_demo'); mem = null; }
   };
   window.Store = api;
