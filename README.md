@@ -1,4 +1,39 @@
-# Mess Meal v2: আপডেট ও সেটআপ গাইড
+# Mess Meal: আপডেট ও সেটআপ গাইড
+
+## v3 আপডেট (নতুন): ৫টি ধাপ
+1. **GitHub:** `Mess_Meal_v3_Update.zip` unzip করে ভেতরের সব ফাইল ও ফোল্ডার **Add file → Upload files** দিয়ে আপলোড করুন, তারপর **Commit changes**। এতে `config.js` নেই, আপনারটা অক্ষত থাকবে।
+2. **Supabase:** SQL Editor-এ নতুন query খুলে `supabase/update-v3.sql`-এর পুরো লেখা পেস্ট করে **Run** করুন (একবারই)। "Success" আসার কথা।
+3. **Apps Script:** Google Sheet → Extensions → Apps Script খুলুন।
+   - `Code.gs`-এর সব মুছে নতুন `google-apps-script/Code.gs` পেস্ট করুন।
+   - `Calc.gs`-এর সব মুছে নতুন `calc.js` পেস্ট করুন। Ctrl+S চাপুন।
+   - উপর থেকে **setup** বেছে **Run** চাপুন। Gmail পাঠানোর নতুন অনুমতি চাইলে **Allow** দিন।
+   - **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**। Web app URL বদলাবে না।
+4. **অ্যাপ:** ২–৩ বার বন্ধ করে খুলুন। নিচের মেনু হবে Home, Bazar, Meals, Wallet, More।
+5. **শুরুর কাজ:** More → Bills-এ ভাড়া/বিদ্যুৎ/গ্যাস যোগ করুন; More → Bazar duty-তে পালা ঠিক করুন; Wallet-এ বেতন যোগ করুন।
+
+| নতুন ফিচার | কোথায় | কে ব্যবহার করবে |
+|---|---|---|
+| My Wallet (আয়-ব্যয়, সীমা, ৬ মাস, PDF/Excel) | Wallet | ম্যানেজার; অন্যরা Manage → Login access-এ "Wallet" টিক দিলে। ম্যানেজার সবারটা দেখতে পারেন (শুধু দেখা) |
+| লেনদেন মেটানো | More → Settle up (Home থেকেও) | সবাই দেখবে; ম্যানেজার "Mark paid" দেবেন |
+| মিল অফ | Meals → Meal off | প্রত্যেকে নিজের জন্য (লগইন সদস্যের সাথে লিংক থাকতে হবে); Editor ও ম্যানেজার সবার জন্য |
+| বাজারের পালা | More → Bazar duty | Editor ও ম্যানেজার ঠিক করবেন; সবাই দেখবে |
+| বাজারের তালিকা | More → Shopping list | সবাই যোগ করবে ও টিক দেবে |
+| নোটিশ | More → Notices; Home-এর উপরে দেখায় | ম্যানেজার লেখেন |
+| বিল | More → Bills | ম্যানেজার; ৩ দিন আগে থেকে অ্যাপে আর সকাল ৮টায় ইমেইলে মনে করিয়ে দেয় |
+| মাসিক তুলনা | More → Trends | সবাই |
+| এন্ট্রির ইতিহাস | More → Activity | সবাই দেখবে, কেউ মুছতে পারবে না |
+| ডেটাবেসের ব্যবহার | More → Storage (Manage-এও) | শুধু ম্যানেজার |
+
+**জেনে রাখুন**
+- **Wallet:** ডেটা মেসের Google Sheet-এ যায় না। ব্যাকআপ নিতে Wallet-এর PDF/Excel বোতাম ব্যবহার করুন।
+- **Storage:** দেখানো সংখ্যা পুরো ডেটাবেসের, এতে Supabase-এর নিজস্ব কয়েক MB আছে। ফ্রি প্ল্যানের সীমা 500 MB। সাধারণ মেসে কয়েক বছরেও কয়েক MB-র বেশি হওয়ার কথা নয়।
+- **Activity log:** ১ বছরের বেশি পুরনো রেকর্ড নিজে থেকে মুছে যায়।
+- **ইমেইল রিমাইন্ডার:** শুধু সেদিন আসে যেদিন বিল ৩ দিনের মধ্যে বা পার হয়ে গেছে, অথবা আজকের বাজারের পালা ঠিক করা আছে। বিলে "Mark paid" দিলে বন্ধ হয়।
+- **Google Sheet রিপোর্ট:** চূড়ান্ত হিসাবে "Settled" কলাম যোগ হয়েছে।
+
+---
+
+# v2 গাইড (আগের ধাপ, রেফারেন্সের জন্য)
 
 ## ১. GitHub-এ আপডেট (৫ মিনিট)
 1. `Mess_Meal_v2_Update.zip` unzip করুন। ভেতরে `config.js` **নেই**, আপনার আগের key-ওয়ালা `config.js` অক্ষত থাকবে।
@@ -85,4 +120,7 @@
 | Google script did not answer | Deploy-এর সময় Who has access: **Anyone** দিন; URL `/exec` দিয়ে শেষ |
 | Manage-এ "Not set up" | `config.js`-এ `SHEET_SYNC_URL` বসেনি বা কমা ভুল |
 | আইকনে Chrome চিহ্ন | ধাপ ৪ অনুযায়ী মুছে **Install app** দিয়ে আবার ইনস্টল করুন |
+| "relation ... does not exist" / Wallet বা Bills খুলছে না | `update-v3.sql` চালানো হয়নি |
+| ইমেইল আসছে না | Apps Script-এ setup আবার Run করে Gmail অনুমতি দিন; Executions-এ `morning` দেখুন |
+| মিল অফ দিতে পারছি না | Manage → Login access-এ আপনার লগইন সদস্যের নামের সাথে লিংক করা নেই, অথবা মাস Close করা |
 | অনেকদিন পর কাজ করছে না | ফ্রি Supabase ১ সপ্তাহ অব্যবহৃত থাকলে pause হয়; Dashboard থেকে Resume করুন |

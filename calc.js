@@ -41,9 +41,11 @@
   function report(d) {
     // d = { month, closed, members, bazar, meals, expenses }
     const c = calculate(d), S = [];
-    S.push({ title: 'Final settlement (BDT)', head: ['Name', 'Meals', 'Meal cost', 'Other share', 'Bazar paid', 'Amount', 'Status'], widths: [20, 9, 14, 14, 14, 13, 16],
-      rows: c.rows.map(r => [r.name, N(r.meals), M(r.mealCost), M(r.otherShare), M(r.bazar), M(Math.abs(r.net)), status(r.net)]),
-      foot: ['Total', N(c.totalMeals), M(c.totalMealCost), M(c.totalOther), M(c.totalBazar), M(c.totalNet), 'Net'] });
+    const st = d.settled;   // optional { member_id: true } from the settle-up list
+    S.push({ title: 'Final settlement (BDT)', head: ['Name', 'Meals', 'Meal cost', 'Other share', 'Bazar paid', 'Amount', 'Status'].concat(st ? ['Settled'] : []),
+      widths: st ? [18, 8, 13, 13, 13, 12, 13, 10] : [20, 9, 14, 14, 14, 13, 16],
+      rows: c.rows.map(r => [r.name, N(r.meals), M(r.mealCost), M(r.otherShare), M(r.bazar), M(Math.abs(r.net)), status(r.net)].concat(st ? [st[r.id] ? 'Yes' : 'No'] : [])),
+      foot: ['Total', N(c.totalMeals), M(c.totalMealCost), M(c.totalOther), M(c.totalBazar), M(c.totalNet), 'Net'].concat(st ? [''] : []) });
     S.push({ title: 'Month totals', head: ['Item', 'Value'], widths: [60, 40],
       rows: [['Total bazar', M(c.totalBazar)], ['Total meals', N(c.totalMeals)], ['Meal rate', M(c.mealRate)], ['Total other cost', M(c.totalOther)], ['Other cost per person', M(c.otherShare)]] });
     S.push({ title: 'Other costs', head: ['Cost', 'Amount'], widths: [60, 40], rows: d.expenses.map(e => [e.title, M(e.amount)]), foot: ['Total', M(c.totalOther)] });
@@ -73,6 +75,24 @@
     });
     return { rows, bold };
   }
-  const api = { calculate, money, status, report, layout, monthLabel, dayLabel };
+  /* Personal wallet month (entries of one person; messCost added as an automatic expense if given) */
+  function wallet(entries, messCost) {
+    const inc = {}, exp = {};
+    entries.forEach(e => { const t = e.kind === 'income' ? inc : exp; t[e.category] = (t[e.category] || 0) + num(e.amount); });
+    if (messCost > 0) exp['Mess (auto)'] = (exp['Mess (auto)'] || 0) + messCost;
+    const income = sum(Object.values(inc)), spent = sum(Object.values(exp)), left = income - spent;
+    return { inc, exp, income, spent, left, saving: income > 0 ? left / income * 100 : 0 };
+  }
+  function walletReport(owner, month, entries, messCost) {
+    const w = wallet(entries, messCost), sorted = o => Object.keys(o).sort((a, b) => o[b] - o[a]);
+    return { title: 'My Wallet: ' + owner + ', ' + monthLabel(month), subtitle: 'Private wallet report', sheet: monthLabel(month), sections: [
+      { title: 'Summary', head: ['Item', 'Amount'], widths: [60, 40], rows: [['Income', M(w.income)], ['Spent', M(w.spent)], ['Left', M(w.left)], ['Saving %', N(w.saving)]] },
+      { title: 'Income', head: ['Category', 'Amount'], widths: [60, 40], rows: sorted(w.inc).map(k => [k, M(w.inc[k])]), foot: ['Total', M(w.income)] },
+      { title: 'Spending by category', head: ['Category', 'Amount', '% of spent'], widths: [50, 25, 25], rows: sorted(w.exp).map(k => [k, M(w.exp[k]), N(w.spent ? w.exp[k] / w.spent * 100 : 0)]), foot: ['Total', M(w.spent), ''] },
+      { title: 'All entries', head: ['Date', 'Type', 'Category', 'Note', 'Amount'], widths: [18, 12, 22, 30, 18],
+        rows: entries.slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => [dayLabel(e.date), e.kind === 'income' ? 'Income' : 'Expense', e.category, e.note || '', M(e.amount)]) }
+    ] };
+  }
+  const api = { calculate, money, status, report, layout, monthLabel, dayLabel, wallet, walletReport };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

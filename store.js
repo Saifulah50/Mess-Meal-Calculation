@@ -12,7 +12,11 @@
   const KEY = String(cfg.SUPABASE_ANON_KEY || '').trim();
   const SYNC = String(cfg.SHEET_SYNC_URL || '').trim();
   const demo = !(URL_ && KEY);
-  const KEYS = { members: ['id'], months: ['month'], month_members: ['month', 'member_id'], expenses: ['id'], bazar: ['id'], meals: ['date', 'member_id'], profiles: ['id'], directory: ['id'] };
+  const KEYS = { members: ['id'], months: ['month'], month_members: ['month', 'member_id'], expenses: ['id'], bazar: ['id'], meals: ['date', 'member_id'], profiles: ['id'], directory: ['id'],
+    settlements: ['month', 'member_id'], meal_off: ['date', 'member_id'], bazar_duty: ['date'], shop_items: ['id'], notices: ['id'], bills: ['id'], bill_paid: ['bill_id', 'month'],
+    wallet_entries: ['id'], wallet_budgets: ['owner', 'category'], activity: ['id'], db_usage: ['item'] };
+  const MESS = ['bazar', 'meals', 'expenses', 'months', 'month_members', 'members', 'settlements'];
+  const LOGGED = ['bazar', 'meals', 'expenses', 'months', 'month_members', 'members', 'settlements', 'meal_off', 'bazar_duty', 'notices', 'bills', 'bill_paid'];
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
 
   function seed() {
@@ -22,13 +26,24 @@
     const meals = [];
     [[2, 1, 2, 1], [1, 2, 1, 2], [1, 2, 2, 2], [2, 0, 2, 1]].forEach((r, d) => r.forEach((c, i) => meals.push({ month: m, date: m + '-0' + (d + 1), member_id: 'm' + (i + 1), count: c })));
     const expenses = [['House Rent', 8100], ['Current Bill', 1000], ['Khala', 2800], ['Gas', 1500], ['Moyla', 150]].map((x, i) => ({ id: 'e' + i, month: m, title: x[0], amount: x[1] }));
-    return { members, months: [{ month: m, closed: false }], month_members: members.map(x => ({ month: m, member_id: x.id })), expenses, bazar, meals,
-      profiles: [{ id: 'demo', email: 'manager@demo.local', name: 'Demo Manager', role: 'manager', member_id: 'm1', avatar: null },
-        { id: 'demo3', email: 'babu@demo.local', name: 'Demo Babu', role: 'viewer', member_id: 'm2', avatar: null },
-        { id: 'demo2', email: 'new@demo.local', name: 'Demo New User', role: 'pending', member_id: null, avatar: null }] };
+    const t = new Date(), iso = d => d.toISOString().slice(0, 10), plus = n => iso(new Date(t.getTime() + n * 864e5));
+    const extra = {
+      settlements: [], meal_off: [{ date: m + '-09', member_id: 'm2', month: m }], activity: [], db_usage: [],
+      bazar_duty: [5, 6, 7, 8].map((d, i) => ({ date: m + '-0' + d, month: m, member_id: 'm' + (i + 1) })),
+      shop_items: [{ id: 's1', title: 'Rice (sample)', qty: '5 kg', done: false, created_by: 'demo', created_at: t.toISOString() }, { id: 's2', title: 'Soybean oil (sample)', qty: '2 L', done: true, done_by: 'Demo Babu', done_at: t.toISOString(), created_by: 'demo3', created_at: t.toISOString() }],
+      notices: [{ id: 'n1', text: 'Sample notice: house rent is due on the 5th.', until: null, created_at: t.toISOString() }],
+      bills: [{ id: 'bl1', title: 'House Rent', amount: 8100, due_day: 5, active: true }, { id: 'bl2', title: 'Electricity', amount: 1000, due_day: 15, active: true }, { id: 'bl3', title: 'Gas', amount: 1500, due_day: 20, active: true }],
+      bill_paid: [],
+      wallet_entries: [['income', 'Salary', 50000, 1], ['expense', 'Transport', 1200, 2], ['expense', 'Mobile & Internet', 600, 3], ['expense', 'Family', 10000, 3], ['expense', 'Food outside', 450, 4]].map((x, i) => ({ id: 'w' + i, owner: 'demo', month: m, date: m + '-0' + x[3], kind: x[0], category: x[1], amount: x[2], note: 'sample' })),
+      wallet_budgets: [{ owner: 'demo', category: 'Transport', amount: 1000 }, { owner: 'demo', category: 'Food outside', amount: 2000 }]
+    };
+    return { ...extra, members, months: [{ month: m, closed: false }], month_members: members.map(x => ({ month: m, member_id: x.id })), expenses, bazar, meals,
+      profiles: [{ id: 'demo', email: 'manager@demo.local', name: 'Demo Manager', role: 'manager', member_id: 'm1', avatar: null, wallet: true },
+        { id: 'demo3', email: 'babu@demo.local', name: 'Demo Babu', role: 'viewer', member_id: 'm2', avatar: null, wallet: false },
+        { id: 'demo2', email: 'new@demo.local', name: 'Demo New User', role: 'pending', member_id: null, avatar: null, wallet: false }] };
   }
   let mem = null;
-  const demoDB = () => mem || (mem = LS.get('mm_demo', null) || seed());
+  const demoDB = () => { if (mem) return mem; mem = LS.get('mm_demo', null) || seed(); const s = seed(); Object.keys(s).forEach(k => { if (!mem[k]) mem[k] = s[k]; }); return mem; };
   const same = (t, a, b) => KEYS[t].every(k => a[k] === b[k]);
   const match = (r, f) => Object.entries(f).every(([k, v]) => r[k] === v);
 
@@ -73,9 +88,11 @@
   function local(op) {
     const db = demoDB(), T = db[op.table];
     if (op.table === 'profiles' && op.patch && op.patch.member_id && T.some(p => p.member_id === op.patch.member_id && !match(p, op.filter))) throw new Error('This member is already linked to another login');
-    if (op.type === 'save') op.rows.forEach(r => { const i = T.findIndex(x => same(op.table, x, r)); i < 0 ? T.push({ ...r }) : Object.assign(T[i], r); });
-    if (op.type === 'patch') T.filter(r => match(r, op.filter)).forEach(r => Object.assign(r, op.patch));
-    if (op.type === 'remove') db[op.table] = T.filter(r => !match(r, op.filter));
+    const log = (action, nw, old) => { if (LOGGED.includes(op.table) && JSON.stringify(nw) !== JSON.stringify(old)) db.activity.unshift({ id: Date.now() + Math.random(), at: new Date().toISOString(), actor_name: 'Demo Manager', tbl: op.table, action, month: (nw || old).month || null, info: { new: nw, old } }); };
+    if (op.type === 'save') op.rows.forEach(r => { const i = T.findIndex(x => same(op.table, x, r)); if (i < 0) { T.push({ ...r }); log('insert', { ...r }, null); } else { const old = { ...T[i] }; Object.assign(T[i], r); log('update', { ...T[i] }, old); } });
+    if (op.type === 'patch') T.filter(r => match(r, op.filter)).forEach(r => { const old = { ...r }; Object.assign(r, op.patch); log('update', { ...r }, old); });
+    if (op.type === 'remove') { T.filter(r => match(r, op.filter)).forEach(r => log('delete', null, { ...r })); db[op.table] = T.filter(r => !match(r, op.filter)); }
+    if (db.activity.length > 300) db.activity.length = 300;
     if (!LS.set('mm_demo', db)) throw new Error('Demo storage is full (photo too big?)');
   }
   const outbox = () => LS.get('mm_outbox', []);
@@ -89,7 +106,7 @@
     try {
       if (queueable(op) && mine().length) throw new NetError('Waiting to sync');
       await remote(op);
-      if (op.table !== 'profiles') ping(opMonth(op));
+      if (MESS.includes(op.table)) ping(opMonth(op));
     } catch (e) {
       if (!(e instanceof NetError) || !queueable(op)) throw e;
       if (!LS.set('mm_outbox', outbox().concat({ ...op, uid: session.uid }))) throw e;
@@ -104,7 +121,7 @@
       for (;;) {
         const all = outbox(), i = all.findIndex(o => o.uid === session.uid);
         if (i < 0) break;
-        try { await remote(all[i]); ping(opMonth(all[i])); }
+        try { await remote(all[i]); if (MESS.includes(all[i].table)) ping(opMonth(all[i])); }
         catch (e) { if (e instanceof NetError || e.status === 401 || !session) break; failed.push(e.message); }
         const now = outbox(); now.splice(i, 1); LS.set('mm_outbox', now);
       }
@@ -114,13 +131,16 @@
 
   function demoRows(table, filter) {
     const db = demoDB();
+    if (table === 'db_usage') { const n = k => JSON.stringify(db[k] || []).length; const t = Object.keys(KEYS).filter(k => db[k] && !['db_usage', 'directory'].includes(k)).map(k => ({ item: k, bytes: n(k) * 3 + 16384, row_count: db[k].length })); return [{ item: '__database__', bytes: 9e6 + t.reduce((a, b) => a + b.bytes, 0), row_count: null }].concat(t); }
+    if (table === 'activity') return db.activity.slice(0, 150).map(r => ({ ...r }));
     if (table === 'directory') return db.profiles.filter(p => p.role !== 'pending').map(p => ({ id: p.id, name: p.name, avatar: p.avatar, member_id: p.member_id }));
-    return db[table].filter(r => match(r, filter)).map(r => ({ ...r }));
+    return (db[table] || []).filter(r => match(r, filter)).map(r => ({ ...r }));
   }
   async function select(table, filter) {
     if (demo) return demoRows(table, filter);
     const t = await token(), out = [];
-    if (table === 'directory') return http('/rest/v1/rpc/directory', { method: 'POST', body: {} }, t);
+    if (table === 'directory' || table === 'db_usage') return http('/rest/v1/rpc/' + table, { method: 'POST', body: {} }, t);
+    if (table === 'activity') return http('/rest/v1/activity?select=*&order=id.desc&limit=150', {}, t);
     for (let off = 0; ; off += 1000) {
       const page = await http(`/rest/v1/${table}?select=*&${query(filter)}&order=${KEYS[table].join(',')}&limit=1000&offset=${off}`, {}, t);
       out.push(...page); if (page.length < 1000) return out;

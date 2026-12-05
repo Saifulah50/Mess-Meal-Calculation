@@ -13,6 +13,7 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(23).inTimezone(TZ).create();
   ScriptApp.newTrigger('syncOpenMonths').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('morning').timeBased().everyDays(1).atHour(8).inTimezone(TZ).create();
   CacheService.getScriptCache().remove('bot_token');
   const r = syncNow_(null);
   Logger.log('Setup OK. Synced: ' + r + '. Folder: ' + folder_().getUrl() + '. Next: Deploy > New deployment > Web app.');
@@ -52,12 +53,13 @@ function allMonths_(t) {
 function loadMonths_(months, t, info) {
   const inq = 'month=in.(' + months.join(',') + ')';
   const members = rows_('members', 'order=sort,name', t), mm = rows_('month_members', inq, t);
-  const ex = rows_('expenses', inq, t), bz = rows_('bazar', inq + '&order=date', t), ml = rows_('meals', inq, t);
+  const ex = rows_('expenses', inq, t), bz = rows_('bazar', inq + '&order=date', t), ml = rows_('meals', inq, t), st = rows_('settlements', inq, t);
   return months.map(m => {
     const ids = mm.filter(x => x.month === m).map(x => x.member_id), i = info.filter(x => x.month === m)[0];
     return { month: m, closed: !!(i && i.closed), members: members.filter(x => ids.indexOf(x.id) >= 0),
       bazar: bz.filter(x => x.month === m), meals: ml.filter(x => x.month === m),
-      expenses: ex.filter(x => x.month === m).sort((a, b) => b.amount - a.amount) };
+      expenses: ex.filter(x => x.month === m).sort((a, b) => b.amount - a.amount),
+      settled: st.filter(x => x.month === m).reduce((o, x) => (o[x.member_id] = true, o), {}) };
   });
 }
 
@@ -159,6 +161,25 @@ function nightly() {
     try { backup_([mon]); PROPS.setProperty('auto_' + mon, today); }
     catch (e) { if (/No such month/.test(e.message)) PROPS.setProperty('auto_' + mon, 'none'); Logger.log('backup ' + mon + ': ' + e); }
   });
+}
+
+/* every morning 8-9 AM Dhaka: email the sheet owner about bills due soon and today's bazar duty */
+function morning() {
+  const t = botToken_(), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), m = today.slice(0, 7), dd = +today.slice(8);
+  const last = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), lines = [];
+  let bills = [], paid = [];
+  try { bills = rows_('bills', 'active=eq.true&order=due_day', t); paid = rows_('bill_paid', 'month=eq.' + m, t).map(x => x.bill_id); } catch (e) { Logger.log('bills: ' + e); }
+  bills.filter(b => paid.indexOf(b.id) < 0).forEach(b => {
+    const due = Math.min(b.due_day, last), diff = due - dd;
+    if (diff <= 3) lines.push('Bill: ' + b.title + (b.amount ? ' (' + Number(b.amount).toFixed(2) + ' tk)' : '') + ' - ' + (diff < 0 ? 'OVERDUE ' + (-diff) + ' day(s)' : diff === 0 ? 'due TODAY' : 'due in ' + diff + ' day(s)') + ', ' + due + '/' + m.slice(5));
+  });
+  try {
+    const duty = rows_('bazar_duty', 'date=eq.' + today, t);
+    if (duty.length) { const mem = rows_('members', 'id=eq.' + duty[0].member_id, t); lines.push("Today's bazar duty: " + (mem[0] ? mem[0].name : '?')); }
+  } catch (e) { Logger.log('duty: ' + e); }
+  if (!lines.length) return 'nothing to send';
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Mess Meal reminder ' + today, lines.join('\n') + '\n\nMark bills as paid in the app (More > Bills) to stop the reminder.');
+  return lines.join(' | ');
 }
 
 /* ---------- Web app (called by the Mess Meal app) ---------- */
